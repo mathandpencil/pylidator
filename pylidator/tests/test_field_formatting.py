@@ -114,3 +114,75 @@ class Tests(unittest.TestCase):
             ret.get_full_results(),
         )
 
+
+    def test_list_of_dicts_without_field_name_mapper_uses_titlecased_field_name(self):
+        data = TestObj(returns=[{"first_name": "Required."}, "Not a field error."])
+        data.children.append(TestObj(returns=[{"birth_date": "Too early."}]))
+
+        ret = pylidator.validate(data, {pylidator.ERROR: [validate_parent, validate_child]}, providers=_providers)
+
+        self.assertEqual(
+            [
+                {
+                    "field": "first_name",
+                    "level": "ERROR",
+                    "message": "First Name: Required.",
+                    "validation_type": None,
+                    "verbose_name": "First Name",
+                },
+                {"level": "ERROR", "message": "Not a field error.", "validation_type": None},
+                {
+                    "description": "Child 0",
+                    "field": "birth_date",
+                    "level": "ERROR",
+                    "message": "Birth Date: Too early.",
+                    "validation_type": None,
+                    "verbose_name": "Birth Date",
+                },
+            ],
+            ret.get_full_results(),
+        )
+
+    def test_list_of_dicts_matches_dict_result_without_field_name_mapper(self):
+        as_dict = pylidator.validate(
+            TestObj(returns={"first_name": "Required."}), {pylidator.ERROR: [validate_parent]}, providers=_providers
+        )
+        as_list = pylidator.validate(
+            TestObj(returns=[{"first_name": "Required."}]), {pylidator.ERROR: [validate_parent]}, providers=_providers
+        )
+
+        self.assertEqual(as_dict.get_full_results(), as_list.get_full_results())
+
+    def test_list_of_dicts_without_field_name_mapper_can_omit_field_name_from_message(self):
+        ret = pylidator.validate(
+            TestObj(returns=[{"first_name": "Required."}]),
+            {pylidator.ERROR: [validate_parent]},
+            providers=_providers,
+            include_field_name_in_message=False,
+        )
+
+        self.assertEqual(["Required."], ret.get_error_messages())
+        self.assertEqual({"ERROR": {"first_name": ["Required."]}}, ret.get_django_validation_formatted_errors())
+
+    def test_list_of_dicts_with_field_name_mapper_changes_field_name(self):
+        def _custom_field_name_mapper(obj, field_name):
+            return field_name + "_mapped"
+
+        ret = pylidator.validate(
+            TestObj(returns=[{"field1": "Broken"}]),
+            {pylidator.ERROR: [validate_parent]},
+            providers=_providers,
+            field_name_mapper=_custom_field_name_mapper,
+        )
+
+        self.assertEqual(["field1_mapped: Broken"], ret.get_error_messages())
+
+    def test_list_of_dicts_falls_back_when_field_name_mapper_returns_none(self):
+        ret = pylidator.validate(
+            TestObj(returns=[{"first_name": "Required."}]),
+            {pylidator.ERROR: [validate_parent]},
+            providers=_providers,
+            field_name_mapper=lambda obj, field_name: None,
+        )
+
+        self.assertEqual(["First Name: Required."], ret.get_error_messages())

@@ -83,7 +83,10 @@ def validate(
                         # verbose_field_name = ledger.map_field_name_to_verbose_name(obj, field_name)
                         object_data_with_field = object_data.copy()
                         object_data_with_field["field"] = field_name
-                        verbose_name = field_name_mapper(real_obj, field_name)
+                        if field_name_mapper is None:
+                            verbose_name = None
+                        else:
+                            verbose_name = field_name_mapper(real_obj, field_name)
                         if verbose_name is None:
                             from titlecase import titlecase
 
